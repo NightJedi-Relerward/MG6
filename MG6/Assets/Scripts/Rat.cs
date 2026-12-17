@@ -3,67 +3,47 @@ using UnityEngine;
 public class Rat : MonoBehaviour
 {
     [SerializeField] private float _shrinkAmount;
-    [SerializeField] private float _spawnAmount;
+    [SerializeField] private int _spawnAmount = 5;
     [SerializeField] private GameObject _ratPrefab;
     [SerializeField] private SpriteRenderer _explosionPrefab;
-
-    private Color[] _colors = new Color[3]
-    {
-        Color.yellow,
-        Color.red,
-        Color.blue
-    };
+    private readonly Color[] _colors = { Color.yellow, Color.red, Color.blue };
     private int _colorIndex;
+    private float _nextHit;
 
-    // ------------------------------------------------------------------------
-    private void OnCollisionEnter2D(Collision2D collision)
+    private void OnTriggerEnter2D(Collider2D other)
     {
-        // STEP 2 -------------------------------------------------------------
-        // If the Rat collides with a GameObject with the "Attack" tag,
-        //      call SpawnSmallRat() _spawnAmount number of times to spawn
-        //      more rats. (The spawning logic is written for you.)
-        //
-        // Also, shrink the original Rat by _shrinkAmount amount.
-        //
-        // STEP 3
-        // Additionally, call SpawnExplosion(), and pass in a different color
-        //      every time.
-        // SPECIFICALLY, go through the colors in the array named _colors
-        //      IN ORDER.
-        // Each time the Rat is kicked, the explosion should be a different
-        //      color: first yellow, then red, then blue, then looping back
-        //      around to yellow, etc.
+        if (!other.CompareTag("Attack") || Time.time < _nextHit) return;
+        _nextHit = Time.time + .3f;
+        for (int i = 0; i < _spawnAmount; i++) SpawnSmallRat(i);
+        SpawnExplosion(_colors[_colorIndex]);
+        _colorIndex = (_colorIndex + 1) % _colors.Length;
 
-
-        // STEP 2 -------------------------------------------------------------
+        // Keep the feet on the floor as the sprite shrinks.
+        float oldSize = transform.localScale.x;
+        float size = oldSize * _shrinkAmount;
+        transform.localScale = new Vector3(size, size, 1);
+        transform.position += Vector3.up * ((size - oldSize) * .17134f);
     }
 
-    // ------------------------------------------------------------------------
     private void SpawnExplosion(Color color)
     {
-        SpriteRenderer explosion = Instantiate(_explosionPrefab);
-        explosion.transform.position = transform.position;
-        explosion.color = color;
-        explosion.gameObject.SetActive(true);
+        var fx = Instantiate(_explosionPrefab, transform.position, Quaternion.identity);
+        fx.color = color;
+        fx.gameObject.SetActive(true);
+        Destroy(fx.gameObject, .45f);
     }
 
-    // ------------------------------------------------------------------------
-    private void SpawnSmallRat()
+    private void SpawnSmallRat(int index)
     {
-        GameObject rat = Instantiate(_ratPrefab);
-
-        Vector3 pos = Random.onUnitSphere;
-        rat.transform.position += pos;
-
-        // STEP 3 -------------------------------------------------------------
-        // Uncomment and fix the below lines to give the small rat a random
-        //      rotation correctly.
-        // Your game should look exaclty like the finished example.
-
-        //float randomAngle = Random.Range(0, 360);
-        //Vector3 rotationAngles = new Vector3(0, randomAngle, 0);
-        //rat.transform.Rotate(rotationAngles);
-
-        // STEP 3 -------------------------------------------------------------
+        float angle = Random.Range(-55f, 55f);
+        float lane = index - (_spawnAmount - 1) * .5f;
+        Vector3 origin = transform.position + new Vector3(lane * .45f, .55f, 0);
+        var baby = Instantiate(_ratPrefab, origin, Quaternion.Euler(0, 0, angle));
+        baby.GetComponent<Collider2D>().isTrigger = true;
+        var rb = baby.GetComponent<Rigidbody2D>();
+        rb.freezeRotation = true;
+        rb.linearVelocity = new Vector2(lane * 1.4f, 7.6f - Mathf.Abs(lane) * .7f);
+        baby.GetComponent<SpriteRenderer>().sortingOrder = 8;
+        Destroy(baby, 2f);
     }
 }
